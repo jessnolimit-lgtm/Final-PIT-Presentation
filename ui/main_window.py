@@ -16,6 +16,7 @@ from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
 from core.analysis import sample_response, verify_current
 from core.circuits import SeriesRLC
 from core.solver import RLCSolver
+from ui.circuit_view import CircuitView
 from ui.equation_view import EquationView
 from ui.plots import ResponsePlot
 from matplotlib import get_data_path
@@ -170,6 +171,12 @@ class MainWindow(QMainWindow):
         analyze.clicked.connect(self._calculate)
         left.addWidget(analyze)
 
+        circuit_group = QGroupBox("Series RLC Circuit")
+        circuit_layout = QVBoxLayout(circuit_group)
+        circuit_layout.setContentsMargins(6, 8, 6, 6)
+        circuit_layout.addWidget(CircuitView())
+        left.addWidget(circuit_group)
+
         animation = QGroupBox("Animation")
         anim_layout = QGridLayout(animation)
         self.play_button = QPushButton("Play")
@@ -211,7 +218,7 @@ class MainWindow(QMainWindow):
         self.plot_tabs.setExpanding(False)
         for title in self.PLOT_QUANTITIES:
             self.plot_tabs.addTab(title)
-        self.plot_tabs.setCurrentIndex(self.PLOT_QUANTITIES.index("Steady-state current"))
+        self.plot_tabs.setCurrentIndex(self.PLOT_QUANTITIES.index("Current components"))
         self.plot_tabs.currentChanged.connect(self._redraw_plot)
         result_layout.addWidget(self.plot_tabs)
         self.plot = ResponsePlot()
