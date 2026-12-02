@@ -174,7 +174,8 @@ class MainWindow(QMainWindow):
         circuit_group = QGroupBox("Series RLC Circuit")
         circuit_layout = QVBoxLayout(circuit_group)
         circuit_layout.setContentsMargins(6, 8, 6, 6)
-        circuit_layout.addWidget(CircuitView())
+        self.circuit_view = CircuitView()
+        circuit_layout.addWidget(self.circuit_view)
         left.addWidget(circuit_group)
 
         animation = QGroupBox("Animation")
@@ -270,9 +271,13 @@ class MainWindow(QMainWindow):
         actions = QHBoxLayout()
         add = QPushButton("Add point")
         add.clicked.connect(self._add_verification_row)
+        delete = QPushButton("Delete selected")
+        delete.setToolTip("Remove the selected verification point row(s).")
+        delete.clicked.connect(self._delete_verification_rows)
         compare = QPushButton("Compare and plot")
         compare.clicked.connect(self._verify)
         actions.addWidget(add)
+        actions.addWidget(delete)
         actions.addWidget(compare)
         actions.addStretch(1)
         layout.addLayout(actions)
@@ -374,6 +379,7 @@ class MainWindow(QMainWindow):
             data = sample_response(solver, duration)
             self.solver, self.response_data = solver, data
             self.animation_time = 0.0
+            self.circuit_view.set_solution(solver)
             self._update_equations()
             self._redraw_plot()
             self._update_time_display()
@@ -443,7 +449,7 @@ class MainWindow(QMainWindow):
             ("math", rf"${constants}$"),
             ("heading", "PARTICULAR STEADY-STATE RESPONSE — REQUESTED CURRENT"),
             ("math", rf"$q_p(t)={q_p}$"),
-            ("math", rf"$i_p(t)={i_p}\,\mathrm{{A}}$"),
+            ("answer", rf"$i_p(t)={i_p}\,\mathrm{{A}}$"),
             ("heading", "HOMOGENEOUS TRANSIENT"),
             ("math", rf"$q_h(t)={q_h}$"),
             ("math", rf"$i_h(t)={i_h}$"),
@@ -484,6 +490,9 @@ class MainWindow(QMainWindow):
             self.timer.stop()
         self._update_time_display()
         self._update_animation_marker()
+        self.circuit_view.set_animation_state(
+            self.animation_time, self.solver.current(self.animation_time)
+        )
 
     def _update_time_display(self):
         if self.solver is None:
@@ -520,12 +529,26 @@ class MainWindow(QMainWindow):
         self.animation_time = 0.0
         self._redraw_plot()
         self._update_time_display()
+        if self.solver is not None:
+            self.circuit_view.set_animation_state(0.0, self.solver.current(0.0))
 
     def _add_verification_row(self):
         row = self.verification_table.rowCount()
         self.verification_table.insertRow(row)
         self.verification_table.setItem(row, 0, QTableWidgetItem(""))
         self.verification_table.setItem(row, 1, QTableWidgetItem(""))
+
+    def _delete_verification_rows(self):
+        rows = sorted(
+            (index.row() for index in self.verification_table.selectionModel().selectedRows()),
+            reverse=True,
+        )
+        if not rows:
+            self.statusBar().showMessage("Select one or more verification rows to delete.")
+            return
+        for row in rows:
+            self.verification_table.removeRow(row)
+        self.statusBar().showMessage(f"Deleted {len(rows)} verification point(s).")
 
     def _verify(self):
         if self.solver is None or self.response_data is None:

@@ -30,7 +30,8 @@ class EquationView(QWidget):
         self.axes.clear()
         self.axes.set_axis_off()
         count = max(len(items), 1)
-        row_heights = [0.42 if kind == "heading" else 0.38 for kind, _ in items]
+        row_heights = [0.42 if kind == "heading" else 0.52 if kind == "answer" else 0.38
+                       for kind, _ in items]
         height = max(2.0, sum(row_heights) + 0.35)
         self.figure.set_size_inches(8.5, height, forward=True)
         self.canvas.setFixedHeight(int(height * self.figure.dpi))
@@ -45,6 +46,14 @@ class EquationView(QWidget):
             elif kind == "math":
                 self.axes.text(0.005, y, value, transform=self.axes.transAxes,
                                fontsize=11.5, color="#15191e", va="center", ha="left")
+            elif kind == "answer":
+                self.axes.text(
+                    0.02, y, value, transform=self.axes.transAxes,
+                    fontsize=12, fontweight="bold", color="#123b68",
+                    va="center", ha="left",
+                    bbox={"boxstyle": "round,pad=0.42", "facecolor": "#eff6ff",
+                          "edgecolor": "#3182ce", "linewidth": 1.5},
+                )
             else:
                 self.axes.text(0.005, y, value, transform=self.axes.transAxes,
                                fontsize=10, color="#30343a", va="center", ha="left")

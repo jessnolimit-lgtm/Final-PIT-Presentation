@@ -3,7 +3,7 @@
 import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
-from matplotlib.ticker import AutoMinorLocator, MaxNLocator
+from matplotlib.ticker import MaxNLocator
 
 
 class ResponsePlot(FigureCanvasQTAgg):
@@ -20,10 +20,10 @@ class ResponsePlot(FigureCanvasQTAgg):
     }
 
     COLORS = {
-        "complete": "#1769c2",
-        "steady": "#d17a00",
-        "transient": "#626e7b",
-        "reference": "#c43b3a",
+        "complete": "#1677c8",
+        "steady": "#f07832",
+        "transient": "#17a7df",
+        "reference": "#c83a20",
     }
 
     def __init__(self, parent=None):
@@ -52,28 +52,42 @@ class ResponsePlot(FigureCanvasQTAgg):
         if quantity == "Current components":
             values = data.current
             self.axes.plot(data.time, data.current, color=self.COLORS["complete"],
-                           linewidth=2.0, label="Complete current $i(t)$", zorder=3)
+                           linewidth=2.4, label="Complete current $i(t)$", zorder=3)
             self.axes.plot(data.time, data.steady_current, color=self.COLORS["steady"],
-                           linewidth=1.5, linestyle="--", label="Steady-state $i_p(t)$", zorder=2)
+                           linewidth=2.2, label="Steady-state $i_p(t)$", zorder=2)
             self.axes.plot(data.time, data.transient_current, color=self.COLORS["transient"],
-                           linewidth=1.4, linestyle=":", label="Transient $i_h(t)$", zorder=1)
+                           linewidth=2.2, label="Transient $i_h(t)$", zorder=1)
             title = "Transient, Steady-State, and Complete Current"
+            interpretation = "The transient fades, leaving the periodic steady-state current."
         else:
             attribute, ylabel = self.SERIES[quantity]
             values = getattr(data, attribute)
             self.axes.plot(data.time, values, color=self.COLORS["complete"],
-                           linewidth=1.9, label=quantity, zorder=3,
+                           linewidth=2.3, label=quantity, zorder=3,
                            solid_capstyle="round", antialiased=True)
             title = f"{ylabel.split(' (')[0]} vs Time"
+            interpretations = {
+                "Transient current": "The transient component decays as the circuit settles.",
+                "Steady-state current": "The steady-state current follows the applied source frequency.",
+                "Charge q(t)": "Charge evolves as the circuit responds to the applied source.",
+                "Current i(t)": "Current shows the circuit response over the selected time interval.",
+                "Complete current response": "The complete response combines transient and steady-state current.",
+                "Capacitor voltage": "Capacitor voltage reflects charge storage over time.",
+                "Inductor voltage": "Inductor voltage reflects changes in circuit current.",
+                "Resistor voltage": "Resistor voltage follows the current through the circuit.",
+            }
+            interpretation = interpretations.get(quantity, "Circuit response over time.")
 
-        self.axes.set_title(title, fontsize=12, fontweight="bold", pad=10)
+        self.axes.set_title(title, fontsize=12, fontweight="bold", pad=23, color="#263746")
+        self.axes.text(0.5, 1.015, interpretation, transform=self.axes.transAxes,
+                       ha="center", va="bottom", fontsize=8, color="#59636d")
         self.axes.set_xlabel("Time $t$ (s)", labelpad=7)
         self.axes.set_ylabel(ylabel, labelpad=8)
         self.axes.set_facecolor("white")
         self.axes.spines["top"].set_visible(False)
         self.axes.spines["right"].set_visible(False)
-        self.axes.spines["left"].set_color("#89919a")
-        self.axes.spines["bottom"].set_color("#89919a")
+        self.axes.spines["left"].set_color("#9aa1a8")
+        self.axes.spines["bottom"].set_color("#9aa1a8")
         if view_mode == "Auto detail" and frequency and frequency > 0:
             self._window_span = min(self._duration, 8 * 2 * np.pi / frequency)
             self._follow_window = self._window_span < self._duration
@@ -83,40 +97,26 @@ class ResponsePlot(FigureCanvasQTAgg):
         self.axes.set_xlim(float(data.time[0]), float(data.time[0]) + self._window_span)
         self.axes.xaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10], min_n_ticks=4))
         self.axes.yaxis.set_major_locator(MaxNLocator(nbins=7, min_n_ticks=4))
-        self.axes.xaxis.set_minor_locator(AutoMinorLocator(2))
-        self.axes.yaxis.set_minor_locator(AutoMinorLocator(2))
-        self.axes.grid(which="major", color="#d5dbe2", linewidth=0.75)
-        self.axes.grid(which="minor", color="#edf0f3", linewidth=0.45)
-        self.axes.tick_params(axis="both", which="major", labelsize=9, colors="#343a40")
-        self.axes.tick_params(axis="both", which="minor", length=2.5, color="#9ba3ad")
+        self.axes.grid(axis="y", which="major", color="#dedede", linewidth=0.8)
+        self.axes.grid(axis="x", visible=False)
+        self.axes.tick_params(axis="both", which="major", labelsize=9, colors="#454b50", length=0)
         self.axes.margins(x=0.015, y=0.12)
         if np.nanmin(values) <= 0 <= np.nanmax(values):
             self.axes.axhline(0, color="#9299a1", linewidth=0.8, zorder=0)
 
-        peak = float(np.nanmax(np.abs(values)))
-        rms = float(np.sqrt(np.nanmean(np.square(values))))
-        unit = self._unit
-        self.axes.text(
-            0.015, 0.975,
-            f"Peak (full run): {peak:.4g} {unit}    RMS: {rms:.4g} {unit}    N={len(data.time):,}",
-            transform=self.axes.transAxes, va="top", ha="left", fontsize=8.5,
-            color="#3d454e", bbox={"boxstyle": "square,pad=0.28", "facecolor": "white",
-                                     "edgecolor": "#d7dce1", "alpha": 0.92},
-        )
-        self.axes.legend(loc="best", frameon=True, framealpha=0.95,
-                         edgecolor="#c5cbd3", fontsize=8.5)
+        self.axes.legend(loc="best", frameon=False, fontsize=8.5)
         self._cursor = self.axes.axvline(0.0, color="#8c939b", linestyle="--",
                                          linewidth=0.9, alpha=0.8, zorder=4)
         self._marker, = self.axes.plot([], [], "o", color=self.COLORS["reference"],
                                        markeredgecolor="white", markeredgewidth=0.8,
                                        markersize=7, zorder=5)
         self._readout = self.axes.text(
-            0.52, 0.975, "", transform=self.axes.transAxes, va="top", ha="center",
+            0.98, 0.98, "", transform=self.axes.transAxes, va="top", ha="right",
             fontsize=8.5, color="#30363d",
             bbox={"boxstyle": "square,pad=0.28", "facecolor": "white",
                   "edgecolor": "#d7dce1", "alpha": 0.92},
         )
-        self.figure.subplots_adjust(left=0.12, right=0.98, top=0.89, bottom=0.19)
+        self.figure.subplots_adjust(left=0.12, right=0.98, top=0.82, bottom=0.19)
         self.draw_idle()
 
     def set_animation_time(self, time: float, y_value: float):
